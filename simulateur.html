@@ -1,0 +1,1328 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulateur Bac BFI · Universel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,700;0,900;1,400;1,700&family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0e0e0f;
+  --surface: #161618;
+  --surface-2: #1e1e21;
+  --surface-3: #26262b;
+  --border: rgba(255,255,255,.08);
+  --border-active: rgba(255,255,255,.25);
+  --text: #f0ede8;
+  --text-2: #9b9691;
+  --text-3: #5e5a55;
+  --accent: #e8b86d;
+  --accent-dim: rgba(232,184,109,.15);
+  --red: #e05c5c;
+  --red-dim: rgba(224,92,92,.15);
+  --green: #5cb88a;
+  --green-dim: rgba(92,184,138,.15);
+  --blue: #5c8fe0;
+  --blue-dim: rgba(92,143,224,.15);
+  --purple: #a07de8;
+  --purple-dim: rgba(160,125,232,.15);
+  --bfi: #5c8fe0;
+  --final: #e05c5c;
+  --cc: #e8b86d;
+  --acquis: #5cb88a;
+  --classique: #a07de8;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { scroll-behavior: smooth; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 14px;
+  line-height: 1.6;
+  min-height: 100vh;
+}
+
+/* ─── Noise texture overlay ─── */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 0;
+  opacity: .6;
+}
+
+.wrap { max-width: 1200px; margin: 0 auto; padding: 0 24px 80px; position: relative; z-index: 1; }
+
+/* ─── HEADER ─── */
+.hero {
+  padding: 56px 0 40px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 36px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 24px;
+  align-items: end;
+}
+.hero-title {
+  font-family: 'Playfair Display', serif;
+  font-weight: 900;
+  font-size: clamp(40px, 6vw, 72px);
+  line-height: .92;
+  letter-spacing: -2px;
+}
+.hero-title em { font-style: italic; color: var(--accent); }
+.hero-sub {
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  color: var(--text-3);
+  text-transform: uppercase;
+  letter-spacing: .15em;
+  line-height: 1.8;
+  text-align: right;
+}
+
+/* ─── IDENTITY FORM ─── */
+.identity-bar {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 20px 24px;
+  margin-bottom: 28px;
+  display: flex;
+  gap: 24px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.identity-bar label {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  color: var(--text-3);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.id-input {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  padding: 7px 12px;
+  outline: none;
+  transition: border-color .2s;
+  width: 180px;
+}
+.id-input:focus { border-color: var(--accent); }
+
+.mode-select {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  padding: 7px 10px;
+  outline: none;
+  cursor: pointer;
+  letter-spacing: .05em;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.mode-select:focus { border-color: var(--accent); }
+.select-wrap { position: relative; display: inline-flex; align-items: center; }
+.select-wrap::after {
+  content: '▾';
+  position: absolute;
+  right: 10px;
+  color: var(--text-3);
+  pointer-events: none;
+  font-size: 10px;
+}
+.select-wrap select { padding-right: 28px; }
+
+/* ─── STICKY DASHBOARD ─── */
+.sticky-dash {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  padding: 14px 24px;
+  margin: 0 -24px 32px;
+}
+.dash-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: auto auto 1fr auto;
+  gap: 20px;
+  align-items: center;
+}
+
+.dash-avg {
+  display: flex;
+  flex-direction: column;
+}
+.dash-avg .lbl {
+  font-family: 'DM Mono', monospace;
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: .15em;
+  color: var(--text-3);
+  margin-bottom: 2px;
+}
+.dash-avg .num {
+  font-family: 'Playfair Display', serif;
+  font-weight: 700;
+  font-size: 44px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -1px;
+}
+.dash-avg .num .denom { font-size: 20px; color: var(--text-3); font-weight: 400; }
+
+.dash-mention {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.dash-mention .lbl { font-family: 'DM Mono', monospace; font-size: 9px; text-transform: uppercase; letter-spacing: .15em; color: var(--text-3); margin-bottom: 6px; }
+.mention-chip {
+  font-family: 'DM Sans', sans-serif;
+  font-weight: 700;
+  font-size: 12px;
+  padding: 5px 12px;
+  border: 1.5px solid currentColor;
+  letter-spacing: .05em;
+  white-space: nowrap;
+  transition: all .3s;
+}
+.mention-none { color: var(--text-3); }
+.mention-echec { color: var(--red); background: var(--red-dim); }
+.mention-ab { color: var(--accent); background: var(--accent-dim); }
+.mention-b { color: var(--blue); background: var(--blue-dim); }
+.mention-tb { color: var(--green); background: var(--green-dim); }
+.mention-tbf { color: #f4d0ff; background: var(--purple-dim); border-color: var(--purple) !important; }
+
+/* ─── Progress bar ─── */
+.progress-bar-wrap { position: relative; }
+.progress-track {
+  height: 8px;
+  background: var(--surface-3);
+  border-radius: 0;
+  overflow: visible;
+  position: relative;
+}
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--red) 0%, var(--accent) 50%, var(--green) 100%);
+  transition: width .3s cubic-bezier(.4,0,.2,1);
+  clip-path: inset(0);
+}
+.progress-cursor {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 16px; height: 16px;
+  background: var(--text);
+  border: 3px solid var(--bg);
+  border-radius: 50%;
+  transition: left .3s cubic-bezier(.4,0,.2,1);
+  box-shadow: 0 0 0 1px rgba(255,255,255,.3);
+}
+.progress-ticks {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-family: 'DM Mono', monospace;
+  font-size: 9px;
+  color: var(--text-3);
+}
+.progress-tick { position: relative; }
+
+/* ─── Scenarios ─── */
+.scenarios {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 28px;
+}
+.sc-btn {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  padding: 7px 14px;
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-2);
+  cursor: pointer;
+  transition: all .15s;
+}
+.sc-btn:hover { border-color: var(--border-active); color: var(--text); }
+.sc-btn.active { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 600; }
+
+/* ─── Section ─── */
+.section-head {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.sec-num { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--text-3); letter-spacing: .1em; }
+.sec-title { font-family: 'Playfair Display', serif; font-size: 22px; font-weight: 700; letter-spacing: -.3px; }
+.sec-coef { margin-left: auto; font-family: 'DM Mono', monospace; font-size: 10px; color: var(--accent); letter-spacing: .05em; }
+
+section { margin-bottom: 40px; }
+
+/* ─── Slider grid ─── */
+.slider-grid { display: flex; flex-direction: column; gap: 2px; }
+
+.sl-row {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  display: grid;
+  grid-template-columns: 220px 48px 1fr 70px 90px;
+  gap: 14px;
+  align-items: center;
+  padding: 12px 18px;
+  transition: border-color .2s, background .2s;
+}
+.sl-row:hover:not(.locked-row) { border-color: var(--border-active); background: var(--surface-2); }
+.sl-row.locked-row { opacity: .75; }
+
+.sl-label { }
+.sl-label .name {
+  font-family: 'DM Sans', sans-serif;
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 1.25;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.sl-label small {
+  display: block;
+  font-family: 'DM Mono', monospace;
+  font-size: 9px;
+  color: var(--text-3);
+  letter-spacing: .05em;
+  margin-top: 3px;
+  line-height: 1.4;
+}
+
+.cat-badge {
+  font-family: 'DM Mono', monospace;
+  font-size: 8px;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  padding: 2px 5px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+.cat-badge.bfi { background: var(--blue-dim); color: var(--blue); border: 1px solid rgba(92,143,224,.3); }
+.cat-badge.final { background: var(--red-dim); color: var(--red); border: 1px solid rgba(224,92,92,.3); }
+.cat-badge.cc { background: var(--accent-dim); color: var(--accent); border: 1px solid rgba(232,184,109,.3); }
+.cat-badge.acquis { background: var(--green-dim); color: var(--green); border: 1px solid rgba(92,184,138,.3); }
+.cat-badge.classique { background: var(--purple-dim); color: var(--purple); border: 1px solid rgba(160,125,232,.3); }
+
+.sl-coef {
+  font-family: 'DM Mono', monospace;
+  font-weight: 500;
+  font-size: 15px;
+  color: var(--text-2);
+  text-align: center;
+}
+.sl-coef small { display: block; font-size: 8px; color: var(--text-3); text-transform: uppercase; letter-spacing: .08em; margin-top: 1px; }
+
+/* ─── Range slider ─── */
+.range-wrap { position: relative; height: 36px; display: flex; align-items: center; }
+.range-bg { position: absolute; inset: 0; display: flex; align-items: center; pointer-events: none; }
+.range-track { width: 100%; height: 4px; background: var(--surface-3); position: relative; }
+.range-track-fill {
+  position: absolute;
+  top: 0; left: 0; bottom: 0;
+  background: var(--accent);
+  transition: width .08s linear;
+}
+.range-track-fill.bfi { background: var(--bfi); }
+.range-track-fill.final { background: var(--final); }
+.range-track-fill.cc { background: var(--cc); }
+.range-track-fill.acquis { background: var(--acquis); }
+.range-track-fill.classique { background: var(--classique); }
+
+input[type="range"] {
+  -webkit-appearance: none; appearance: none;
+  width: 100%; height: 36px;
+  background: transparent;
+  outline: none;
+  position: relative; z-index: 2;
+  margin: 0; cursor: pointer;
+}
+input[type="range"]::-webkit-slider-runnable-track { background: transparent; height: 4px; }
+input[type="range"]::-moz-range-track { background: transparent; height: 4px; }
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 18px; height: 18px;
+  background: var(--text);
+  border: 2px solid var(--bg);
+  border-radius: 50%;
+  cursor: pointer;
+  box-shadow: 0 0 0 1px rgba(255,255,255,.2), 0 2px 8px rgba(0,0,0,.5);
+  margin-top: -7px;
+  transition: transform .15s;
+}
+input[type="range"]:hover::-webkit-slider-thumb { transform: scale(1.15); }
+input[type="range"]::-moz-range-thumb {
+  width: 18px; height: 18px;
+  background: var(--text);
+  border: 2px solid var(--bg);
+  border-radius: 50%;
+  cursor: pointer;
+}
+input[type="range"]:disabled { opacity: .5; cursor: not-allowed; }
+input[type="range"]:disabled::-webkit-slider-thumb { cursor: not-allowed; transform: none; }
+
+.num-input {
+  font-family: 'DM Mono', monospace;
+  font-weight: 500;
+  font-size: 15px;
+  width: 64px;
+  padding: 6px 6px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  text-align: center;
+  outline: none;
+  transition: border-color .2s;
+  font-variant-numeric: tabular-nums;
+  -moz-appearance: textfield;
+}
+.num-input::-webkit-outer-spin-button,
+.num-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.num-input:focus { border-color: var(--accent); }
+.num-input.locked { opacity: .6; cursor: not-allowed; background: var(--surface-3); }
+
+.sl-contrib {
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  color: var(--text-3);
+  text-align: right;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+.sl-contrib strong { color: var(--text-2); display: block; font-size: 13px; }
+
+/* ─── CC row sub-display ─── */
+.cc-trims {
+  display: flex; gap: 5px; flex-wrap: wrap; margin-top: 4px;
+  font-family: 'DM Mono', monospace; font-size: 9px;
+}
+.cc-trim-pill {
+  padding: 1px 5px;
+  background: var(--surface-3);
+  color: var(--text-3);
+  border: 1px solid transparent;
+  letter-spacing: .05em;
+}
+.cc-trim-pill.t3-pill {
+  background: var(--accent-dim);
+  color: var(--accent);
+  border-color: rgba(232,184,109,.3);
+  font-weight: 600;
+}
+.cc-trim-pill.t3-pill.classique-t3 {
+  background: var(--purple-dim);
+  color: var(--purple);
+  border-color: rgba(160,125,232,.3);
+}
+
+/* ─── Chart ─── */
+.chart-section { margin-bottom: 40px; }
+/* ─── Chart toggle ─── */
+.chart-toggle-row {
+  display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; align-items: center;
+}
+.chart-toggle-row span {
+  font-family: 'DM Mono', monospace; font-size: 9px; text-transform: uppercase;
+  letter-spacing: .1em; color: var(--text-3); margin-right: 4px;
+}
+.chart-mode-btn {
+  font-family: 'DM Mono', monospace; font-size: 9px; text-transform: uppercase;
+  letter-spacing: .08em; padding: 5px 12px; background: transparent;
+  border: 1px solid var(--border); color: var(--text-3); cursor: pointer; transition: all .15s;
+}
+.chart-mode-btn:hover { color: var(--text); border-color: var(--border-active); }
+.chart-mode-btn.active { background: var(--surface-3); border-color: var(--border-active); color: var(--text); }
+
+.chart-grid { display: flex; flex-direction: column; gap: 6px; }
+
+/* Each row has TWO bars stacked */
+.chart-row {
+  display: grid;
+  grid-template-columns: 180px 1fr 100px;
+  gap: 10px;
+  align-items: center;
+}
+.chart-label { font-family: 'DM Sans', sans-serif; font-size: 12px; font-weight: 500; line-height: 1.2; }
+.chart-label small { display: block; font-family: 'DM Mono', monospace; font-size: 9px; color: var(--text-3); margin-top: 2px; }
+
+.chart-bars-col { display: flex; flex-direction: column; gap: 3px; }
+
+.chart-bar-wrap { height: 18px; background: var(--surface-2); position: relative; }
+.chart-bar-fill {
+  position: absolute; top: 0; left: 0; bottom: 0;
+  transition: width .25s ease, background .2s;
+  display: flex; align-items: center; justify-content: flex-end; padding-right: 6px;
+  font-family: 'DM Mono', monospace; font-size: 9px; color: rgba(0,0,0,.75); font-weight: 700;
+  overflow: hidden; white-space: nowrap;
+}
+.chart-bar-fill.bfi    { background: var(--bfi); color: #fff; }
+.chart-bar-fill.final  { background: var(--final); color: #fff; }
+.chart-bar-fill.cc     { background: var(--cc); }
+.chart-bar-fill.acquis { background: var(--acquis); }
+.chart-bar-fill.classique { background: var(--classique); color: #fff; }
+
+/* second bar (impact) always accent */
+.chart-bar-fill.impact { background: var(--surface-3); }
+.chart-bar-fill.impact-fill { background: rgba(232,184,109,.55); }
+
+.chart-bar-label {
+  font-family: 'DM Mono', monospace; font-size: 8px; text-transform: uppercase;
+  letter-spacing: .07em; color: var(--text-3); margin-bottom: 2px;
+}
+
+.chart-stats-col {
+  font-family: 'DM Mono', monospace; font-size: 11px; text-align: right;
+  line-height: 1.8; font-variant-numeric: tabular-nums; color: var(--text-2);
+}
+.chart-stats-col .stat-pct { color: var(--text); font-weight: 600; font-size: 13px; }
+.chart-stats-col .stat-impact { color: var(--accent); font-size: 10px; }
+
+.legend-row { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 12px; }
+.legend-item { display: flex; align-items: center; gap: 6px; font-family: 'DM Mono', monospace; font-size: 9px; text-transform: uppercase; letter-spacing: .08em; color: var(--text-3); }
+.legend-swatch { width: 12px; height: 12px; }
+.legend-swatch.bfi { background: var(--bfi); }
+.legend-swatch.final { background: var(--final); }
+.legend-swatch.cc { background: var(--cc); }
+.legend-swatch.acquis { background: var(--acquis); }
+.legend-swatch.classique { background: var(--classique); }
+
+/* ─── Reverse calc ─── */
+.reverse-panel { background: var(--surface); border: 1px solid var(--border); padding: 24px; }
+.reverse-panel h3 { font-family: 'Playfair Display', serif; font-weight: 700; font-size: 22px; margin-bottom: 8px; letter-spacing: -.3px; }
+.reverse-panel p { color: var(--text-2); font-size: 13px; margin-bottom: 18px; line-height: 1.6; }
+.target-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
+.target-btn {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  padding: 7px 14px;
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-2);
+  cursor: pointer;
+  transition: all .15s;
+}
+.target-btn:hover { border-color: var(--border-active); color: var(--text); }
+.target-btn.active { background: var(--surface-3); border-color: var(--border-active); color: var(--text); }
+.reverse-result {
+  font-family: 'Playfair Display', serif;
+  font-size: 17px;
+  line-height: 1.6;
+  padding: 16px 20px;
+  background: var(--surface-2);
+  border-left: 3px solid var(--accent);
+}
+.reverse-result strong { font-weight: 700; }
+.reverse-result .bad { color: var(--red); }
+.reverse-result .good { color: var(--green); }
+
+/* ─── Info / hypotheses ─── */
+.info-panel { background: var(--surface); border: 1px solid var(--border); padding: 24px; font-size: 13px; color: var(--text-2); line-height: 1.7; }
+.info-panel h3 { font-family: 'Playfair Display', serif; font-weight: 700; font-size: 18px; margin-bottom: 10px; color: var(--text); letter-spacing: -.2px; }
+.info-panel ul { margin-left: 18px; margin-top: 6px; margin-bottom: 14px; }
+.info-panel li { margin-bottom: 5px; }
+.info-panel code { font-family: 'DM Mono', monospace; font-size: 11px; background: var(--surface-2); padding: 1px 5px; color: var(--accent); }
+.warn { color: var(--accent); }
+
+@media (max-width: 1000px) {
+  .dash-inner { grid-template-columns: auto 1fr; }
+  .dash-mention { grid-column: 1; }
+}
+@media (max-width: 768px) {
+  .hero { grid-template-columns: 1fr; }
+  .hero-sub { text-align: left; }
+  .sl-row { grid-template-columns: 1fr; gap: 8px; padding: 12px; }
+  .chart-row { grid-template-columns: 1fr; }
+  .dash-inner { grid-template-columns: 1fr 1fr; }
+}
+</style>
+</head>
+<body>
+
+<!-- STICKY DASHBOARD -->
+<div class="sticky-dash">
+  <div class="dash-inner">
+    <div class="dash-avg">
+      <div class="lbl" id="dashLabel">Moyenne simulée</div>
+      <div class="num"><span id="dashMoy">—</span><span class="denom"> /20</span></div>
+    </div>
+    <div class="dash-mention">
+      <div class="lbl">Mention</div>
+      <div class="mention-chip mention-none" id="mentionChip">—</div>
+    </div>
+    <div style="padding: 0 8px;">
+      <div class="progress-track">
+        <div class="progress-fill" id="progressFill" style="width:0%"></div>
+        <div class="progress-cursor" id="progressCursor" style="left:0%"></div>
+      </div>
+      <div class="progress-ticks">
+        <span>0</span><span>— Échec —</span><span>10</span><span>AB 12</span><span>B 14</span><span>TB 16</span><span>18 🎖</span><span>20</span>
+      </div>
+    </div>
+    <div class="dash-mention" id="bfiBox">
+      <div class="lbl">BFI · ACL+DNL+CdM</div>
+      <div class="num" style="font-size:28px;"><span id="dashBfi">—</span><span class="denom" style="font-size:14px;"> /20</span></div>
+      <div class="mention-chip mention-none" id="bfiChip" style="margin-top:4px;font-size:10px;">—</div>
+    </div>
+  </div>
+</div>
+
+<div class="wrap">
+
+<!-- HERO -->
+<header class="hero">
+  <div>
+    <h1 class="hero-title">Simulateur<br><em>Bac BFI</em><br>Universel</h1>
+  </div>
+  <div class="hero-sub">
+    Session 2026<br>
+    BFI Trilingue · 148 coef<br>
+    Entrez vos propres notes
+  </div>
+</header>
+
+<!-- IDENTITY -->
+<div class="identity-bar">
+  <label>
+    Prénom / identifiant
+    <input type="text" class="id-input" id="userName" placeholder="ex. Yanis" oninput="updateUserLabel()">
+  </label>
+  <label>
+    Mode
+    <div class="select-wrap">
+      <select class="mode-select" id="modeSelect" onchange="setMode(this.value)">
+        <option value="bfi">BFI Trilingue (148 coef)</option>
+        <option value="classique">Classique (100 coef)</option>
+        <option value="both">Comparer les deux</option>
+      </select>
+    </div>
+  </label>
+  <label>
+    Spé abandonnée en 1ère
+    <div class="select-wrap">
+      <select class="mode-select" id="speAbanSelect" onchange="setSpeAbandonnee(this.value)" style="width:180px">
+        <option value="hggsp">HGGSP</option>
+        <option value="maths">Mathématiques</option>
+        <option value="ses">SES</option>
+        <option value="physchim">Physique-Chimie</option>
+        <option value="svt">SVT</option>
+        <option value="llcer">LLCER</option>
+        <option value="autre">Autre (saisir)</option>
+      </select>
+    </div>
+  </label>
+</div>
+
+<!-- SCENARIOS -->
+<div class="scenarios" id="scenariosBar">
+  <span style="font-family:'DM Mono',monospace;font-size:10px;color:var(--text-3);text-transform:uppercase;letter-spacing:.1em;align-self:center;">Scenarios · </span>
+  <button class="sc-btn" onclick="loadScenario('zero')">Tout à 0</button>
+  <button class="sc-btn" onclick="loadScenario('dix')">Tout à 10</button>
+  <button class="sc-btn" onclick="loadScenario('moyen')">Tout à 13</button>
+  <button class="sc-btn" onclick="loadScenario('bien')">Tout à 15</button>
+  <button class="sc-btn" onclick="loadScenario('excellent')">Tout à 18</button>
+  <button class="sc-btn" onclick="resetAll()">⟳ Remettre à zéro</button>
+</div>
+
+<!-- CHART -->
+<div class="chart-section">
+  <div class="section-head">
+    <span class="sec-num">↗</span>
+    <h2 class="sec-title">Contribution de chaque épreuve</h2>
+    <span class="sec-coef" id="chartCoefTotal">total — coef</span>
+  </div>
+  <div class="chart-toggle-row">
+    <span>Afficher ·</span>
+    <button class="chart-mode-btn active" id="cmBtn-pct"    onclick="setChartView('pct',this)">% de la moyenne finale</button>
+    <button class="chart-mode-btn"        id="cmBtn-impact" onclick="setChartView('impact',this)">+1 pt = impact sur la moyenne</button>
+    <button class="chart-mode-btn"        id="cmBtn-both"   onclick="setChartView('both',this)">Les deux</button>
+  </div>
+  <div class="chart-grid" id="chartGrid"></div>
+  <div class="legend-row" id="chartLegend">
+    <div class="legend-item"><span class="legend-swatch acquis"></span>Acquis (verrouillé)</div>
+    <div class="legend-item"><span class="legend-swatch final"></span>Épreuve finale</div>
+    <div class="legend-item"><span class="legend-swatch bfi"></span>Spécifique BFI</div>
+    <div class="legend-item"><span class="legend-swatch cc"></span>Contrôle continu</div>
+  </div>
+</div>
+
+<!-- SECTION 1 : ÉPREUVES TERMINALES -->
+<section>
+  <div class="section-head">
+    <span class="sec-num">01</span>
+    <h2 class="sec-title">Épreuves terminales</h2>
+    <span class="sec-coef" id="sec1Coef">coef —</span>
+  </div>
+  <div class="slider-grid" id="gridEpreuves"></div>
+</section>
+
+<!-- SECTION 2 : CONTRÔLE CONTINU -->
+<section>
+  <div class="section-head">
+    <span class="sec-num">02</span>
+    <h2 class="sec-title">Contrôle continu · livret scolaire</h2>
+    <span class="sec-coef" id="sec2Coef">coef —</span>
+  </div>
+  <div class="slider-grid" id="gridCC"></div>
+</section>
+
+<!-- REVERSE CALC -->
+<section>
+  <div class="section-head">
+    <span class="sec-num">03</span>
+    <h2 class="sec-title">Calcul inverse</h2>
+  </div>
+  <div class="reverse-panel">
+    <h3>Pour obtenir la mention…</h3>
+    <p>Sur la base de tes notes actuelles, quelle moyenne faut-il décrocher sur les notes encore <strong>non verrouillées</strong> pour atteindre la mention cible ?</p>
+    <div class="target-row">
+      <button class="target-btn" onclick="setTarget(10,this)">Admis (10)</button>
+      <button class="target-btn" onclick="setTarget(12,this)">Assez Bien (12)</button>
+      <button class="target-btn active" onclick="setTarget(14,this)">Bien (14)</button>
+      <button class="target-btn" onclick="setTarget(16,this)">Très Bien (16)</button>
+      <button class="target-btn" onclick="setTarget(18,this)">Félicitations (18)</button>
+    </div>
+    <div class="reverse-result" id="reverseResult">Saisir des notes pour calculer.</div>
+  </div>
+</section>
+
+<!-- HYPOTHESES -->
+<section>
+  <div class="section-head">
+    <span class="sec-num">04</span>
+    <h2 class="sec-title">Hypothèses du modèle</h2>
+  </div>
+  <div class="info-panel">
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-bottom:20px;">
+
+      <div>
+        <h3>🟦 Bac BFI Trilingue — <code>148 coef</code></h3>
+        <table style="width:100%;border-collapse:collapse;margin-top:10px;font-size:12px;">
+          <thead><tr style="border-bottom:1px solid rgba(255,255,255,.15);">
+            <th style="text-align:left;padding:4px 6px;font-family:'DM Mono',monospace;font-size:10px;color:var(--text-3);font-weight:400;text-transform:uppercase;letter-spacing:.08em;">Matière</th>
+            <th style="text-align:center;padding:4px 6px;font-family:'DM Mono',monospace;font-size:10px;color:var(--text-3);font-weight:400;text-transform:uppercase;letter-spacing:.08em;">Coef</th>
+            <th style="text-align:left;padding:4px 6px;font-family:'DM Mono',monospace;font-size:10px;color:var(--text-3);font-weight:400;text-transform:uppercase;letter-spacing:.08em;">Type</th>
+          </tr></thead>
+          <tbody>
+            <tr><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);">Français écrit</td><td style="text-align:center;padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);font-family:'DM Mono',monospace;font-weight:600;">5</td><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);color:var(--acquis);font-size:10px;">Anticipée 1ère</td></tr>
+            <tr><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);">Français oral</td><td style="text-align:center;padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);font-family:'DM Mono',monospace;font-weight:600;">5</td><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);color:var(--acquis);font-size:10px;">Anticipée 1ère</td></tr>
+            <tr><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);">Philosophie</td><td style="text-align:center;padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);font-family:'DM Mono',monospace;font-weight:600;">8</td><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);color:var(--final);font-size:10px;">Terminale</td></tr>
+            <tr><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);">Grand Oral</td><td style="text-align:center;padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);font-family:'DM Mono',monospace;font-weight:600;">10</td><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);color:var(--final);font-size:10px;">Terminale</td></tr>
+            <tr><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);">Spécialité 1</td><td style="text-align:center;padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);font-family:'DM Mono',monospace;font-weight:600;">16</td><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);color:var(--final);font-size:10px;">Terminale</td></tr>
+            <tr><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);">Spécialité 2</td><td style="text-align:center;padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);font-family:'DM Mono',monospace;font-weight:600;">16</td><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);color:var(--final);font-size:10px;">Terminale</td></tr>
+            <tr style="background:rgba(92,143,224,.08)"><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);">ACL</td><td style="text-align:center;padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);font-family:'DM Mono',monospace;font-weight:600;color:var(--bfi);">20</td><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);color:var(--bfi);font-size:10px;">Spécifique BFI</td></tr>
+            <tr style="background:rgba(92,143,224,.08)"><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);">DNL1 HG (anglais)</td><td style="text-align:center;padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);font-family:'DM Mono',monospace;font-weight:600;color:var(--bfi);">20</td><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);color:var(--bfi);font-size:10px;">Spécifique BFI</td></tr>
+            <tr style="background:rgba(92,143,224,.08)"><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);">Connaissance du Monde</td><td style="text-align:center;padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);font-family:'DM Mono',monospace;font-weight:600;color:var(--bfi);">20</td><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);color:var(--bfi);font-size:10px;">Spécifique BFI</td></tr>
+            <tr><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);">LVA</td><td style="text-align:center;padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);font-family:'DM Mono',monospace;font-weight:600;">6</td><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);color:var(--cc);font-size:10px;">CC</td></tr>
+            <tr><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);">EPS</td><td style="text-align:center;padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);font-family:'DM Mono',monospace;font-weight:600;">6</td><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);color:var(--cc);font-size:10px;">CC</td></tr>
+            <tr><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);">Ens. Scientifique</td><td style="text-align:center;padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);font-family:'DM Mono',monospace;font-weight:600;">6</td><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);color:var(--cc);font-size:10px;">CC</td></tr>
+            <tr><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);">EMC</td><td style="text-align:center;padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);font-family:'DM Mono',monospace;font-weight:600;">2</td><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);color:var(--cc);font-size:10px;">CC</td></tr>
+            <tr><td style="padding:4px 6px;">Spé abandonnée 1ère</td><td style="text-align:center;padding:4px 6px;font-family:'DM Mono',monospace;font-weight:600;">8</td><td style="padding:4px 6px;color:var(--acquis);font-size:10px;">CC (livret 1ère)</td></tr>
+            <tr style="border-top:2px solid rgba(255,255,255,.2);"><td style="padding:6px 6px;font-weight:700;">TOTAL</td><td style="text-align:center;padding:6px 6px;font-family:'DM Mono',monospace;font-weight:700;font-size:16px;color:var(--bfi);">148</td><td></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div>
+        <h3>🟪 Bac Classique (voie générale) — <code>100 coef</code></h3>
+        <table style="width:100%;border-collapse:collapse;margin-top:10px;font-size:12px;">
+          <thead><tr style="border-bottom:1px solid rgba(255,255,255,.15);">
+            <th style="text-align:left;padding:4px 6px;font-family:'DM Mono',monospace;font-size:10px;color:var(--text-3);font-weight:400;text-transform:uppercase;letter-spacing:.08em;">Matière</th>
+            <th style="text-align:center;padding:4px 6px;font-family:'DM Mono',monospace;font-size:10px;color:var(--text-3);font-weight:400;text-transform:uppercase;letter-spacing:.08em;">Coef</th>
+            <th style="text-align:left;padding:4px 6px;font-family:'DM Mono',monospace;font-size:10px;color:var(--text-3);font-weight:400;text-transform:uppercase;letter-spacing:.08em;">Type</th>
+          </tr></thead>
+          <tbody>
+            <tr><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);">Français écrit</td><td style="text-align:center;padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);font-family:'DM Mono',monospace;font-weight:600;">5</td><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);color:var(--acquis);font-size:10px;">Anticipée 1ère</td></tr>
+            <tr><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);">Français oral</td><td style="text-align:center;padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);font-family:'DM Mono',monospace;font-weight:600;">5</td><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);color:var(--acquis);font-size:10px;">Anticipée 1ère</td></tr>
+            <tr><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);">Philosophie</td><td style="text-align:center;padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);font-family:'DM Mono',monospace;font-weight:600;">8</td><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);color:var(--final);font-size:10px;">Terminale</td></tr>
+            <tr><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);">Grand Oral</td><td style="text-align:center;padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);font-family:'DM Mono',monospace;font-weight:600;">10</td><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);color:var(--final);font-size:10px;">Terminale</td></tr>
+            <tr><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);">Spécialité 1</td><td style="text-align:center;padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);font-family:'DM Mono',monospace;font-weight:600;">16</td><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);color:var(--final);font-size:10px;">Terminale</td></tr>
+            <tr><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);">Spécialité 2</td><td style="text-align:center;padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);font-family:'DM Mono',monospace;font-weight:600;">16</td><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);color:var(--final);font-size:10px;">Terminale</td></tr>
+            <tr style="background:rgba(160,125,232,.08)"><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);">LVB</td><td style="text-align:center;padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);font-family:'DM Mono',monospace;font-weight:600;color:var(--classique);">6</td><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);color:var(--classique);font-size:10px;">CC · absent en BFI</td></tr>
+            <tr style="background:rgba(160,125,232,.08)"><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);">Histoire-Géographie</td><td style="text-align:center;padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);font-family:'DM Mono',monospace;font-weight:600;color:var(--classique);">6</td><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);color:var(--classique);font-size:10px;">CC · absent en BFI</td></tr>
+            <tr><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);">LVA</td><td style="text-align:center;padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);font-family:'DM Mono',monospace;font-weight:600;">6</td><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);color:var(--cc);font-size:10px;">CC</td></tr>
+            <tr><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);">EPS</td><td style="text-align:center;padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);font-family:'DM Mono',monospace;font-weight:600;">6</td><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);color:var(--cc);font-size:10px;">CC</td></tr>
+            <tr><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);">Ens. Scientifique</td><td style="text-align:center;padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);font-family:'DM Mono',monospace;font-weight:600;">6</td><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);color:var(--cc);font-size:10px;">CC</td></tr>
+            <tr><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);">EMC</td><td style="text-align:center;padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);font-family:'DM Mono',monospace;font-weight:600;">2</td><td style="padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05);color:var(--cc);font-size:10px;">CC</td></tr>
+            <tr><td style="padding:4px 6px;">Spé abandonnée 1ère</td><td style="text-align:center;padding:4px 6px;font-family:'DM Mono',monospace;font-weight:600;">8</td><td style="padding:4px 6px;color:var(--acquis);font-size:10px;">CC (livret 1ère)</td></tr>
+            <tr style="border-top:2px solid rgba(255,255,255,.2);"><td style="padding:6px 6px;font-weight:700;">TOTAL</td><td style="text-align:center;padding:6px 6px;font-family:'DM Mono',monospace;font-weight:700;font-size:16px;color:var(--classique);">100</td><td></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+    </div>
+
+    <h3 style="margin-top:4px">Ce qui change entre BFI et Classique</h3>
+    <ul style="margin-top:8px;">
+      <li>En BFI, <strong>LVB (coef 6) et HG (coef 6) en CC disparaissent</strong> — remplacés par ACL (20) + DNL1 (20) + CdM (20) = +48 coef nets.</li>
+      <li>Le BFI te favorise si tes 3 épreuves spécifiques sont <strong>au-dessus de ta moyenne globale</strong>. Sinon il te pénalise.</li>
+      <li>Toutes les autres épreuves (Français, Philo, GO, Spés, LVA, EPS, Ens. Sci., EMC, Spé abandonnée) ont <strong>exactement les mêmes coefficients</strong> dans les deux modes.</li>
+    </ul>
+
+    <h3 style="margin-top:16px">Note de contrôle continu</h3>
+    <ul style="margin-top:8px;">
+      <li>Formule officielle : <code>(Moyenne annuelle 1ère + Moyenne annuelle Terminale) / 2</code></li>
+      <li>Moyenne annuelle = <code>(T1 + T2 + T3) / 3</code></li>
+      <li>Dans ce simulateur, tous les champs T1, T2, T3 et la note de 1ère sont éditables librement.</li>
+    </ul>
+
+    <h3 style="margin-top:16px">Mention BFI</h3>
+    <ul style="margin-top:8px;">
+      <li>Obtenue si la <strong>moyenne pondérée des 3 épreuves spécifiques</strong> (ACL + DNL1 + CdM) est ≥ 12/20, indépendamment de la mention au bac.</li>
+    </ul>
+    <p class="warn" style="margin-top:14px;">Ce simulateur ne tient pas compte des arrondis de jury ni des félicitations attribuées discrétionnairement.</p>
+  </div>
+</section>
+
+</div>
+
+<script>
+// ================================================================
+// STRUCTURE DES ÉPREUVES
+// ================================================================
+// Toutes les épreuves — note départ = 0 (simulateur universel)
+
+// ── Coefs officiels session 2026 ──────────────────────────────────
+// BAC CLASSIQUE (voie générale) : total 100 coef
+//   Épreuves terminales (60) : Français écrit 5, Français oral 5,
+//     Philo 8, Grand Oral 10, Spé1 16, Spé2 16
+//   Contrôle continu (40) : LVA 6, LVB 6, HG 6, Ens. Sci. 6,
+//     EPS 6, EMC 2, Spé abandonnée 1ère 8
+//
+// BAC BFI TRILINGUE : total 148 coef
+//   = Bac classique SANS LVB CC (6) SANS HG CC (6) = 88 coef communs
+//   + 3 épreuves spécifiques BFI : ACL 20, DNL1 20, CdM 20 = 60 coef
+//   Total = 88 + 60 = 148
+// ─────────────────────────────────────────────────────────────────
+
+const EPREUVES = [
+  // ── Communes aux deux modes ──
+  { key:'fr_ecrit', label:'Français écrit',   sub:'Épreuve anticipée · 1ère · coef 5 (BFI & Classique)',   coef:5,  note:0, cat:'acquis', locked:false, modes:['bfi','classique'] },
+  { key:'fr_oral',  label:'Français oral',    sub:'Épreuve anticipée · 1ère · coef 5 (BFI & Classique)',   coef:5,  note:0, cat:'acquis', locked:false, modes:['bfi','classique'] },
+  { key:'philo',    label:'Philosophie',      sub:'Épreuve terminale · juin · coef 8 (BFI & Classique)',   coef:8,  note:0, cat:'final',  locked:false, modes:['bfi','classique'] },
+  { key:'go',       label:'Grand Oral',       sub:'Épreuve terminale · juin · coef 10 (BFI & Classique)',  coef:10, note:0, cat:'final',  locked:false, modes:['bfi','classique'] },
+  { key:'spe1',     label:'Spécialité 1',     sub:'Épreuve terminale · mars · coef 16 (BFI & Classique)',  coef:16, note:0, cat:'final',  locked:false, modes:['bfi','classique'] },
+  { key:'spe2',     label:'Spécialité 2',     sub:'Épreuve terminale · mars · coef 16 (BFI & Classique)',  coef:16, note:0, cat:'final',  locked:false, modes:['bfi','classique'] },
+  // ── BFI uniquement ──
+  { key:'acl',      label:'ACL',              sub:'Spécifique BFI · écrit+oral · coef 20 (BFI seulement)', coef:20, note:0, cat:'bfi',    locked:false, modes:['bfi'] },
+  { key:'dnl',      label:'DNL1 (HG anglais)',sub:'Spécifique BFI · écrit+oral · coef 20 (BFI seulement)', coef:20, note:0, cat:'bfi',    locked:false, modes:['bfi'] },
+  { key:'cdm',      label:'Connaissance du Monde', sub:'Spécifique BFI · oral · coef 20 (BFI seulement)',  coef:20, note:0, cat:'bfi',    locked:false, modes:['bfi'] }
+];
+const BFI_KEYS = ['acl','dnl','cdm'];
+
+const CC = [
+  // ── Communes aux deux modes ──
+  { key:'lva',    label:'LVA (Anglais / section)', coef:6, note1:0, t1:0, t2:0, t3:0, modes:['bfi','classique'],
+    subBfi:'CC · coef 6 · présent dans BFI & Classique', subClass:'CC · coef 6 · BFI & Classique' },
+  { key:'eps',    label:'EPS',                     coef:6, note1:0, t1:0, t2:0, t3:0, modes:['bfi','classique'] },
+  { key:'enssci', label:'Enseignement scientifique', coef:6, note1:0, t1:0, t2:0, t3:0, modes:['bfi','classique'] },
+  { key:'emc',    label:'EMC',                     coef:2, note1:0, t1:0, t2:0, t3:0, modes:['bfi','classique'] },
+  { key:'speaban',label:'Spé abandonnée (1ère)',   coef:8, note1:0, t1:null, t2:null, t3:null, abandonnee:true, modes:['bfi','classique'] },
+  // ── Classique uniquement (remplacées par ACL/DNL en BFI) ──
+  { key:'hg',  label:'Histoire-Géographie', coef:6, note1:0, t1:0, t2:0, t3:0, modes:['classique'], classiqueOnly:true,
+    subClass:'CC · coef 6 · Classique uniquement (remplacé par DNL1 en BFI)' },
+  { key:'lvb', label:'LVB',                 coef:6, note1:0, t1:0, t2:0, t3:0, modes:['classique'], classiqueOnly:true,
+    subClass:'CC · coef 6 · Classique uniquement (remplacé par ACL en BFI)' }
+];
+
+// State
+let state = { epreuves:{}, cc:{} };
+EPREUVES.forEach(e => state.epreuves[e.key] = e.note);
+CC.forEach(c => state.cc[c.key] = { note1:c.note1, t1:c.t1, t2:c.t2, t3:c.t3||0 });
+
+let currentMode = 'bfi';
+let currentTarget = 14;
+let speAbandonLabel = 'HGGSP';
+
+// ================================================================
+// HELPERS
+// ================================================================
+function clamp(v){ return Math.max(0, Math.min(20, parseFloat(v)||0)); }
+
+function ccFinal(c){
+  const s = state.cc[c.key];
+  if(c.abandonnee) return s.note1;
+  const trims = [s.t1, s.t2, s.t3].filter(x => x != null && !isNaN(x));
+  if(!trims.length) return s.note1;
+  return (s.note1 + trims.reduce((a,b)=>a+b,0)/trims.length) / 2;
+}
+
+function computeMode(mode){
+  let pts=0, coef=0;
+  EPREUVES.forEach(e => { if(e.modes.includes(mode)){ pts += state.epreuves[e.key]*e.coef; coef += e.coef; }});
+  CC.forEach(c => { if(c.modes.includes(mode)){ pts += ccFinal(c)*c.coef; coef += c.coef; }});
+  return {moy: coef ? pts/coef : 0, pts, coef};
+}
+
+function computeBFISpec(){
+  let pts=0, coef=0;
+  BFI_KEYS.forEach(k => { const e = EPREUVES.find(x=>x.key===k); pts += state.epreuves[k]*e.coef; coef += e.coef; });
+  return coef ? pts/coef : 0;
+}
+
+function getMention(m){
+  if(m<10) return {label:'Échec / Rattrapage', cls:'mention-echec'};
+  if(m<12) return {label:'Admis', cls:'mention-none'};
+  if(m<14) return {label:'Assez Bien', cls:'mention-ab'};
+  if(m<16) return {label:'Bien', cls:'mention-b'};
+  if(m<18) return {label:'Très Bien', cls:'mention-tb'};
+  return {label:'TB + Félicitations', cls:'mention-tbf'};
+}
+
+function totalCoefMode(mode){
+  let c=0;
+  EPREUVES.forEach(e => { if(e.modes.includes(mode)) c += e.coef; });
+  CC.forEach(x => { if(x.modes.includes(mode)) c += x.coef; });
+  return c;
+}
+
+// ================================================================
+// RENDER SLIDERS
+// ================================================================
+function renderEpreuves(){
+  const grid = document.getElementById('gridEpreuves');
+  grid.innerHTML = '';
+  let coefTotal=0;
+  EPREUVES.forEach(e => {
+    if(currentMode !== 'both' && !e.modes.includes(currentMode)) return;
+    coefTotal += e.coef;
+    const row = buildSliderRow({
+      key: 'ep_'+e.key,
+      label: e.label,
+      sub: e.sub,
+      coef: e.coef,
+      cat: e.cat,
+      value: state.epreuves[e.key],
+      locked: e.locked,
+      onChange: v => { state.epreuves[e.key] = v; refresh(); }
+    });
+    grid.appendChild(row);
+  });
+  document.getElementById('sec1Coef').textContent = `${coefTotal} coef`;
+}
+
+function renderCC(){
+  const grid = document.getElementById('gridCC');
+  grid.innerHTML = '';
+  let coefTotal=0;
+  CC.forEach(c => {
+    if(currentMode !== 'both' && !c.modes.includes(currentMode)) return;
+    coefTotal += c.coef;
+    const s = state.cc[c.key];
+    const colorCat = c.classiqueOnly ? 'classique' : (c.abandonnee ? 'acquis' : 'cc');
+
+    const row = document.createElement('div');
+    row.className = 'sl-row';
+
+    // sub content: note details
+    const noteCC = ccFinal(c);
+    let trimsHtml = '';
+    if(!c.abandonnee){
+      trimsHtml = `
+        <div class="cc-trims">
+          <span class="cc-trim-pill">1ère: <input type="number" min="0" max="20" step="0.1" value="${s.note1.toFixed(1)}" style="width:40px;background:transparent;border:none;color:inherit;font-family:inherit;font-size:inherit;outline:none;font-weight:600;" oninput="updCCField('${c.key}','note1',this.value)"></span>
+          <span class="cc-trim-pill">T1: <input type="number" min="0" max="20" step="0.1" value="${s.t1.toFixed(1)}" style="width:40px;background:transparent;border:none;color:inherit;font-family:inherit;font-size:inherit;outline:none;font-weight:600;" oninput="updCCField('${c.key}','t1',this.value)"></span>
+          <span class="cc-trim-pill">T2: <input type="number" min="0" max="20" step="0.1" value="${s.t2.toFixed(1)}" style="width:40px;background:transparent;border:none;color:inherit;font-family:inherit;font-size:inherit;outline:none;font-weight:600;" oninput="updCCField('${c.key}','t2',this.value)"></span>
+          <span class="cc-trim-pill t3-pill ${c.classiqueOnly?'classique-t3':''}">T3: <input type="number" min="0" max="20" step="0.1" value="${s.t3.toFixed(1)}" style="width:40px;background:transparent;border:none;color:inherit;font-family:inherit;font-size:inherit;outline:none;font-weight:600;" oninput="updCCField('${c.key}','t3',this.value)"></span>
+        </div>
+      `;
+    }
+
+    const badgeHtml = `<span class="cat-badge ${colorCat}">${colorCat === 'classique' ? 'Classique' : (c.abandonnee?'1ère':'CC')}</span>`;
+    const labelText = c.key === 'speaban' ? `Spé abandonnée · <em style="color:var(--text-2);font-style:italic">${speAbandonLabel}</em>` : c.label;
+
+    row.innerHTML = `
+      <div class="sl-label">
+        <div class="name">${labelText} ${badgeHtml}</div>
+        <small>${c.abandonnee ? 'Note de 1ère uniquement' : '(1ère + T1+T2+T3/3) / 2 — tous champs éditables'}</small>
+        ${c.abandonnee ? `
+          <div class="cc-trims"><span class="cc-trim-pill">1ère: <input type="number" min="0" max="20" step="0.1" value="${s.note1.toFixed(1)}" style="width:40px;background:transparent;border:none;color:inherit;font-family:inherit;font-size:inherit;outline:none;font-weight:600;" oninput="updCCField('${c.key}','note1',this.value)"></span></div>
+        ` : trimsHtml}
+      </div>
+      <div class="sl-coef">${c.coef}<small>coef</small></div>
+      <div class="range-wrap">
+        <div class="range-bg"><div class="range-track"><div class="range-track-fill ${colorCat}" id="rfill_cc_${c.key}" style="width:${noteCC*5}%"></div></div></div>
+        <input type="range" min="0" max="20" step="0.1" value="${noteCC.toFixed(1)}" id="rng_cc_${c.key}" oninput="updCCSlider('${c.key}',this.value)">
+      </div>
+      <input type="number" class="num-input" min="0" max="20" step="0.1" value="${noteCC.toFixed(2)}" id="num_cc_${c.key}" oninput="updCCNumDirect('${c.key}',this.value)">
+      <div class="sl-contrib" id="contrib_cc_${c.key}"><strong>—</strong></div>
+    `;
+    grid.appendChild(row);
+  });
+  document.getElementById('sec2Coef').textContent = `${coefTotal} coef`;
+}
+
+function buildSliderRow({key, label, sub, coef, cat, value, locked, onChange}){
+  const row = document.createElement('div');
+  row.className = 'sl-row' + (locked?' locked-row':'');
+  const badgeHtml = `<span class="cat-badge ${cat}">${{acquis:'Acquis',final:'Finale',bfi:'BFI',cc:'CC',classique:'Classique'}[cat]||cat}</span>`;
+  row.innerHTML = `
+    <div class="sl-label">
+      <div class="name">${label} ${badgeHtml}</div>
+      <small>${sub}</small>
+    </div>
+    <div class="sl-coef">${coef}<small>coef</small></div>
+    <div class="range-wrap">
+      <div class="range-bg"><div class="range-track"><div class="range-track-fill ${cat}" id="rfill_${key}" style="width:${value*5}%"></div></div></div>
+      <input type="range" min="0" max="20" step="0.1" value="${value}" ${locked?'disabled':''} id="rng_${key}" oninput="updEpSlider('${key}',this.value)">
+    </div>
+    <input type="number" class="num-input ${locked?'locked':''}" min="0" max="20" step="0.1" value="${value.toFixed(2)}" ${locked?'disabled':''} id="num_${key}" oninput="updEpNum('${key}',this.value)">
+    <div class="sl-contrib" id="contrib_${key}"><strong>—</strong></div>
+  `;
+  // Store onChange ref
+  row._onChange = onChange;
+  return row;
+}
+
+// ================================================================
+// UPDATE HANDLERS
+// ================================================================
+function updEpSlider(key, val){
+  const rawKey = key.replace('ep_','');
+  const v = clamp(val);
+  state.epreuves[rawKey] = v;
+  const numEl = document.getElementById('num_'+key);
+  if(numEl) numEl.value = v.toFixed(2);
+  const fillEl = document.getElementById('rfill_'+key);
+  if(fillEl) fillEl.style.width = (v*5)+'%';
+  refresh();
+}
+function updEpNum(key, val){
+  if(val==='') return;
+  const rawKey = key.replace('ep_','');
+  const v = clamp(val);
+  state.epreuves[rawKey] = v;
+  const rngEl = document.getElementById('rng_'+key);
+  if(rngEl) rngEl.value = v;
+  const fillEl = document.getElementById('rfill_'+key);
+  if(fillEl) fillEl.style.width = (v*5)+'%';
+  refresh();
+}
+function updCCField(key, field, val){
+  if(val==='') return;
+  const v = clamp(val);
+  state.cc[key][field] = v;
+  // recalculate CC note and update slider
+  const c = CC.find(x=>x.key===key);
+  const final = ccFinal(c);
+  const fillEl = document.getElementById('rfill_cc_'+key);
+  if(fillEl) fillEl.style.width = (final*5)+'%';
+  const rngEl = document.getElementById('rng_cc_'+key);
+  if(rngEl) rngEl.value = final.toFixed(1);
+  const numEl = document.getElementById('num_cc_'+key);
+  if(numEl) numEl.value = final.toFixed(2);
+  refresh();
+}
+function updCCSlider(key, val){
+  // Slider moves T3 only (most recent, most actionable)
+  const v = clamp(val);
+  state.cc[key].t3 = v;
+  const numEl = document.getElementById('num_cc_'+key);
+  if(numEl) numEl.value = v.toFixed(2);
+  const fillEl = document.getElementById('rfill_cc_'+key);
+  if(fillEl) fillEl.style.width = (v*5)+'%';
+  // update T3 pill
+  const t3inp = document.querySelector(`#rng_cc_${key}`)?.closest('.sl-row')?.querySelector('.t3-pill input');
+  if(t3inp) t3inp.value = v.toFixed(1);
+  refresh();
+}
+function updCCNumDirect(key, val){
+  if(val==='') return;
+  const v = clamp(val);
+  // When editing the main num directly, set T3 to achieve that CC note if possible
+  state.cc[key].t3 = v;
+  const fillEl = document.getElementById('rfill_cc_'+key);
+  if(fillEl) fillEl.style.width = (v*5)+'%';
+  const rngEl = document.getElementById('rng_cc_'+key);
+  if(rngEl) rngEl.value = v;
+  refresh();
+}
+
+// ================================================================
+// REFRESH & CHART
+// ================================================================
+function refresh(){
+  const mode = currentMode === 'both' ? 'bfi' : currentMode;
+  const r = computeMode(mode);
+  const bfiSpec = computeBFISpec();
+  const m = getMention(r.moy);
+
+  // Sticky bar
+  const name = document.getElementById('userName').value.trim();
+  document.getElementById('dashLabel').textContent = name ? `${name} · Moyenne` : 'Moyenne simulée';
+  document.getElementById('dashMoy').textContent = r.moy.toFixed(2);
+  const chip = document.getElementById('mentionChip');
+  chip.textContent = m.label;
+  chip.className = 'mention-chip ' + m.cls;
+  const pct = Math.max(0, Math.min(100, r.moy*5));
+  document.getElementById('progressFill').style.width = pct+'%';
+  document.getElementById('progressCursor').style.left = pct+'%';
+
+  // BFI spec
+  const bfiOK = bfiSpec >= 12;
+  document.getElementById('dashBfi').textContent = bfiSpec.toFixed(2);
+  const bfiChip = document.getElementById('bfiChip');
+  bfiChip.textContent = bfiOK ? '✓ Mention BFI' : bfiSpec > 0 ? '✗ < 12' : '—';
+  bfiChip.className = 'mention-chip ' + (bfiOK ? 'mention-b' : (bfiSpec>0?'mention-echec':'mention-none'));
+  document.getElementById('bfiBox').style.opacity = mode==='classique' ? '.4' : '1';
+
+  // Contributions — affiche % de la moyenne + impact +1pt
+  const totalCoefRefresh = totalCoefMode(mode);
+  EPREUVES.forEach(e => {
+    const el = document.getElementById('contrib_ep_'+e.key);
+    if(!el) return;
+    const poids = (e.coef / totalCoefRefresh * 100).toFixed(1);
+    const impact = (e.coef / totalCoefRefresh).toFixed(3);
+    el.innerHTML = `<strong>${poids}%</strong><br>+1pt→+${impact}`;
+  });
+  CC.forEach(c => {
+    const el = document.getElementById('contrib_cc_'+c.key);
+    if(!el) return;
+    const n = ccFinal(c);
+    const poids = (c.coef / totalCoefRefresh * 100).toFixed(1);
+    const impact = (c.coef / totalCoefRefresh).toFixed(3);
+    el.innerHTML = `<strong>${poids}%</strong><br>+1pt→+${impact}`;
+  });
+
+  // Chart
+  renderChart(mode);
+  // Reverse
+  updateReverse();
+}
+
+let chartView = 'pct'; // 'pct' | 'impact' | 'both'
+function setChartView(v, el){
+  chartView = v;
+  document.querySelectorAll('.chart-mode-btn').forEach(b=>b.classList.remove('active'));
+  if(el) el.classList.add('active');
+  const mode = currentMode === 'both' ? 'bfi' : currentMode;
+  renderChart(mode);
+}
+
+function renderChart(mode){
+  const grid = document.getElementById('chartGrid');
+  const totalCoef = totalCoefMode(mode);
+
+  // Build items
+  const items = [];
+  EPREUVES.forEach(e => {
+    if(!e.modes.includes(mode)) return;
+    const n = state.epreuves[e.key];
+    items.push({
+      label: e.label,
+      coef: e.coef,
+      note: n,
+      cat: e.cat,
+      // % de la moyenne finale que représente cette épreuve à sa note actuelle
+      // = (note × coef) / (moy × totalCoef) × 100  — mais plus parlant : poids fixe du coef
+      // Contribution % = coef / totalCoef × 100  (poids structurel, indépendant de la note)
+      poidsPct: e.coef / totalCoef * 100,
+      // Impact +1pt : si la note monte de 1, la moyenne monte de coef/totalCoef
+      impactPt: e.coef / totalCoef
+    });
+  });
+  CC.forEach(c => {
+    if(!c.modes.includes(mode)) return;
+    const n = ccFinal(c);
+    const cat = c.classiqueOnly ? 'classique' : (c.abandonnee?'acquis':'cc');
+    const lbl = c.key === 'speaban' ? speAbandonLabel : c.label;
+    // Pour CC : le T3 représente 1/6 du poids total du coef CC dans la moyenne
+    // Poids structurel de la matière = c.coef / totalCoef
+    items.push({
+      label: lbl,
+      coef: c.coef,
+      note: n,
+      cat,
+      poidsPct: c.coef / totalCoef * 100,
+      impactPt: c.coef / totalCoef,
+      isCC: true,
+      // impact du T3 spécifiquement (T3 pèse 1/6 de c.coef dans la moyenne globale)
+      impactT3: (c.abandonnee ? 0 : c.coef / 6 / totalCoef)
+    });
+  });
+
+  // Sort by structural weight (coef) — le plus parlant
+  items.sort((a,b) => b.poidsPct - a.poidsPct);
+
+  const maxPoids = Math.max(...items.map(i=>i.poidsPct));
+  const maxImpact = Math.max(...items.map(i=>i.impactPt));
+
+  document.getElementById('chartCoefTotal').textContent = `total ${totalCoef} coef`;
+
+  grid.innerHTML = '';
+  items.forEach(i => {
+    const row = document.createElement('div');
+    row.className = 'chart-row';
+
+    const wPct = (i.poidsPct / maxPoids) * 100;
+    const wImpact = (i.impactPt / maxImpact) * 100;
+    const impactStr = '+' + (i.impactPt).toFixed(4);
+    const impactReadable = '+' + (i.impactPt).toFixed(3);
+
+    // What bars to show
+    let barsHtml = '';
+
+    if(chartView === 'pct' || chartView === 'both'){
+      barsHtml += `
+        ${chartView==='both' ? '<div class="chart-bar-label">Poids dans la moyenne</div>' : ''}
+        <div class="chart-bar-wrap">
+          <div class="chart-bar-fill ${i.cat}" style="width:${wPct}%">
+            ${wPct > 20 ? i.poidsPct.toFixed(1)+'%' : ''}
+          </div>
+        </div>
+      `;
+    }
+    if(chartView === 'impact' || chartView === 'both'){
+      barsHtml += `
+        ${chartView==='both' ? '<div class="chart-bar-label" style="margin-top:4px">Impact +1 point sur cette épreuve</div>' : ''}
+        <div class="chart-bar-wrap">
+          <div class="chart-bar-fill ${i.cat}" style="width:${wImpact}%;opacity:.6">
+            ${wImpact > 20 ? impactReadable+'/20' : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    // Stats column
+    const pctNote = i.note > 0
+      ? `${(i.note * i.coef / (i.note > 0 ? 20 * totalCoef : 1) * 100).toFixed(1)}%`
+      : '—';
+
+    row.innerHTML = `
+      <div class="chart-label">
+        ${i.label}
+        <small>coef ${i.coef} · note ${i.note.toFixed(2)} · poids ${i.poidsPct.toFixed(1)}%</small>
+        ${i.isCC && !i.cat==='acquis' ? `<small style="color:var(--accent);font-size:8px;">T3 seul → +1pt = +${i.impactT3.toFixed(4)} sur moyenne</small>` : ''}
+      </div>
+      <div class="chart-bars-col">${barsHtml}</div>
+      <div class="chart-stats-col">
+        <div class="stat-pct">${i.poidsPct.toFixed(1)}<span style="font-size:10px;color:var(--text-3)">%</span></div>
+        <div class="stat-impact">+1pt → +${i.impactPt.toFixed(3)}</div>
+      </div>
+    `;
+    grid.appendChild(row);
+  });
+}
+
+// ================================================================
+// REVERSE CALC
+// ================================================================
+function setTarget(m, el){
+  currentTarget = m;
+  document.querySelectorAll('.target-btn').forEach(b=>b.classList.remove('active'));
+  if(el) el.classList.add('active');
+  updateReverse();
+}
+function updateReverse(){
+  const mode = currentMode === 'both' ? 'bfi' : currentMode;
+  const totalCoef = totalCoefMode(mode);
+  // Locked points = fr_ecrit + fr_oral (if considered locked — here nothing is locked, so "locked" = notes already entered > 0 as a proxy? No — just compute with ALL current values)
+  // For reverse: what average needed on ALL modifiable notes to hit target?
+  // Here we treat fr_ecrit and fr_oral as "already decided" (anticipées), so locked
+  let lockedPts = 0, lockedCoef = 0;
+  // anticipées = locked
+  ['fr_ecrit','fr_oral'].forEach(k => {
+    const e = EPREUVES.find(x=>x.key===k);
+    if(e && e.modes.includes(mode)){ lockedPts += state.epreuves[k]*e.coef; lockedCoef += e.coef; }
+  });
+  // spé abandonnée = locked
+  CC.filter(c=>c.abandonnee && c.modes.includes(mode)).forEach(c => {
+    lockedPts += ccFinal(c)*c.coef; lockedCoef += c.coef;
+  });
+
+  const freeCoef = totalCoef - lockedCoef;
+  const target = currentTarget;
+  const x = (target * totalCoef - lockedPts) / freeCoef;
+  const r = document.getElementById('reverseResult');
+  const mLabel = ['Bac (10)','Assez Bien (12)','Bien (14)','Très Bien (16)','Félicitations (18)'][
+    [10,12,14,16,18].indexOf(target)] || `${target}/20`;
+
+  let html;
+  if(x>20) html = `<span class="bad">Impossible</span> mathématiquement — il faudrait <strong>${x.toFixed(2)}/20</strong> en moyenne, au-delà du maximum.`;
+  else if(x<0) html = `<span class="good">Déjà acquis</span> — avec les notes verrouillées actuelles, la mention <strong>${mLabel}</strong> est garantie même avec 0 sur le reste.`;
+  else if(x<=10) html = `Mention <strong>${mLabel}</strong> : moyenne nécessaire sur les notes restantes : <span class="good"><strong>${x.toFixed(2)}/20</strong></span>. Objectif <strong>très accessible</strong>.`;
+  else if(x<=14) html = `Mention <strong>${mLabel}</strong> : moyenne nécessaire sur les notes restantes : <strong>${x.toFixed(2)}/20</strong>. Objectif <strong>réaliste</strong> avec un travail régulier.`;
+  else if(x<=18) html = `Mention <strong>${mLabel}</strong> : moyenne nécessaire sur les notes restantes : <strong>${x.toFixed(2)}/20</strong>. Objectif <strong>ambitieux</strong> — peu de marge d'erreur.`;
+  else html = `Mention <strong>${mLabel}</strong> : il faudrait <span class="bad"><strong>${x.toFixed(2)}/20</strong></span> en moyenne. Quasi-impossible — concentration maximale requise partout.`;
+  r.innerHTML = html;
+}
+
+// ================================================================
+// SCENARIOS
+// ================================================================
+function loadScenario(name){
+  const vals = { zero:0, dix:10, moyen:13, bien:15, excellent:18 };
+  const v = vals[name];
+  if(v === undefined) return;
+  EPREUVES.forEach(e => state.epreuves[e.key] = v);
+  CC.forEach(c => {
+    state.cc[c.key].note1 = v;
+    if(!c.abandonnee){ state.cc[c.key].t1 = v; state.cc[c.key].t2 = v; state.cc[c.key].t3 = v; }
+  });
+  renderEpreuves(); renderCC(); refresh();
+}
+function resetAll(){
+  EPREUVES.forEach(e => state.epreuves[e.key] = 0);
+  CC.forEach(c => { state.cc[c.key] = {note1:0,t1:0,t2:0,t3:0}; });
+  renderEpreuves(); renderCC(); refresh();
+}
+
+// ================================================================
+// MODE & LABELS
+// ================================================================
+function setMode(m){
+  currentMode = m;
+  renderEpreuves(); renderCC(); refresh();
+}
+function updateUserLabel(){ refresh(); }
+function setSpeAbandonnee(val){
+  speAbandonLabel = val === 'autre' ? prompt('Nom de la spé abandonnée ?', 'Physique-Chimie') || 'Autre' : {
+    hggsp:'HGGSP', maths:'Mathématiques', ses:'SES', physchim:'Physique-Chimie', svt:'SVT', llcer:'LLCER'
+  }[val] || val;
+  renderCC(); refresh();
+}
+
+// ================================================================
+// BOOT
+// ================================================================
+renderEpreuves();
+renderCC();
+refresh();
+</script>
+</body>
+</html>
